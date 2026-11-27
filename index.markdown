@@ -18,13 +18,13 @@ permalink: /
   </section>
   <section class="profile__section">
     <p>
-      <strong>Recently founding team at A-LIST.</strong> Product, design, and
+      <strong>Recently founding team at
+      <a href="https://a-list.com/" target="_blank">A-LIST</a>.</strong> Product, design, and
       full stack engineering. Built a personal-health app from zero: a
       proactive health coach agent (daily check-ins, medical intake, live
       voice training, in-chat commerce), daily protocols as micro apps, web and iOS telehealth stores,
       and health records, with social woven throughout. Native iOS, Python,
-      React. Spun out Chariots, agent fleet infrastructure
-      (<a href="https://chariots.io" target="_blank">chariots.io</a>).
+      React. Spun out chariots.io, agent fleet infrastructure.
     </p>
   </section>
 </section>

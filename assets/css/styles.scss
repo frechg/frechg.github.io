@@ -32,6 +32,11 @@ a {
   }
 }
 
+// Links inside bold text stay bold.
+strong a {
+  font-weight: inherit;
+}
+
 a {
   color: #00e5ff;
   text-decoration: none;
