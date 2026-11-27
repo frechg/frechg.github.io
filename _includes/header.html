@@ -1,7 +1,14 @@
 <section class="header">
   <div class="header__title">
     <div class="header__title-top">
-      <div class="header__avatar">
+      <div
+        class="header__avatar"
+        data-tilt
+        data-zoom-src="{{ '/assets/images/avatar-zoom.jpg' | relative_url }}"
+        role="button"
+        tabindex="0"
+        aria-label="View larger photo"
+      >
         <img
           src="{{ '/assets/images/avatar.JPG' | relative_url }}"
           alt="Galen Frechette"
@@ -11,25 +18,141 @@
     </div>
     <!-- <h1 class="header__name">Frechette</h1> -->
   </div>
-  <ul class="header__nav">
-    <li>
-      <a href="/" class="header__link"> Home </a>
-    </li>
-    <li>
-      <a href="/about" class="header__link"> About </a>
-    </li>
-    <li>
-      <a href="https://x.com/6al3n" target="_blank" class="header__link">
-        @6al3n
-      </a>
-    </li>
-    <li>
-      <a
-        href="https://www.linkedin.com/in/galenfrechette/"
-        target="_blank"
-        class="header__link"
-        >LinkedIn</a
-      >
-    </li>
-  </ul>
 </section>
+<script>
+  // 3D tilt on hover. Each frame the card eases a fraction of the way toward
+  // the pointer-driven target, so motion stays smooth however the mouse moves.
+  (function () {
+    var card = document.querySelector("[data-tilt]");
+    if (!card) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    var MAX = 9; // max tilt in degrees
+    var LIFT = 1.03; // scale while hovered
+    var EASE = 0.1; // fraction of the remaining distance covered per frame
+
+    var target = { rx: 0, ry: 0, s: 1 };
+    var current = { rx: 0, ry: 0, s: 1 };
+    var frame = null;
+
+    function render() {
+      current.rx += (target.rx - current.rx) * EASE;
+      current.ry += (target.ry - current.ry) * EASE;
+      current.s += (target.s - current.s) * EASE;
+      card.style.transform =
+        "rotateX(" + current.rx.toFixed(3) + "deg) " +
+        "rotateY(" + current.ry.toFixed(3) + "deg) " +
+        "scale(" + current.s.toFixed(4) + ")";
+
+      var settled =
+        Math.abs(target.rx - current.rx) < 0.01 &&
+        Math.abs(target.ry - current.ry) < 0.01 &&
+        Math.abs(target.s - current.s) < 0.0005;
+      frame = settled ? null : requestAnimationFrame(render);
+    }
+
+    function start() {
+      if (!frame) frame = requestAnimationFrame(render);
+    }
+
+    card.addEventListener("pointermove", function (e) {
+      var r = card.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - 0.5; // -0.5..0.5
+      var y = (e.clientY - r.top) / r.height - 0.5;
+      target.ry = x * 2 * MAX;
+      target.rx = -y * 2 * MAX;
+      target.s = LIFT;
+      card.classList.add("is-tilting");
+      start();
+    });
+
+    function reset() {
+      target.rx = 0;
+      target.ry = 0;
+      target.s = 1;
+      card.classList.remove("is-tilting");
+      start();
+    }
+
+    card.addEventListener("pointerleave", reset);
+    card.addEventListener("click", reset);
+  })();
+
+  // Click to zoom: the photo grows from the avatar's spot to the centre of the
+  // screen over a dark backdrop. Click anywhere, press Esc, or scroll to close.
+  (function () {
+    var card = document.querySelector("[data-zoom-src]");
+    if (!card) return;
+    var src = card.getAttribute("data-zoom-src");
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var DURATION = reduced ? 0 : 350;
+    var open = null;
+
+    // Fetch the large image on hover so it's ready by the time of the click.
+    card.addEventListener("pointerenter", function () {
+      new Image().src = src;
+    }, { once: true });
+
+    // Transform that makes the full-size photo sit exactly over the avatar.
+    function fromCard(size) {
+      var r = card.getBoundingClientRect();
+      var dx = r.left + r.width / 2 - window.innerWidth / 2;
+      var dy = r.top + r.height / 2 - window.innerHeight / 2;
+      return "translate(" + dx + "px, " + dy + "px) scale(" + r.width / size + ")";
+    }
+
+    function zoomIn() {
+      if (open) return;
+      var size = Math.min(window.innerWidth, window.innerHeight) * 0.8;
+      size = Math.min(size, 640);
+
+      var backdrop = document.createElement("div");
+      backdrop.className = "avatar-zoom";
+      var img = document.createElement("img");
+      img.className = "avatar-zoom__img";
+      img.src = src;
+      img.alt = "Galen Frechette";
+      img.style.width = img.style.height = size + "px";
+      img.style.transform = fromCard(size);
+      backdrop.appendChild(img);
+      document.body.appendChild(backdrop);
+      card.style.visibility = "hidden";
+
+      open = { backdrop: backdrop, img: img, size: size };
+      backdrop.getBoundingClientRect(); // commit the start position
+      backdrop.classList.add("is-open");
+      img.style.transform = "none";
+
+      backdrop.addEventListener("click", zoomOut);
+      document.addEventListener("keydown", onKey);
+      window.addEventListener("scroll", zoomOut, { passive: true });
+    }
+
+    function zoomOut() {
+      if (!open) return;
+      var o = open;
+      open = null;
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", zoomOut);
+      o.backdrop.classList.remove("is-open");
+      o.img.style.transform = fromCard(o.size);
+      setTimeout(function () {
+        o.backdrop.remove();
+        card.style.visibility = "";
+        card.focus({ preventScroll: true });
+      }, DURATION);
+    }
+
+    function onKey(e) {
+      if (e.key === "Escape") zoomOut();
+    }
+
+    card.addEventListener("click", zoomIn);
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        zoomIn();
+      }
+    });
+  })();
+</script>

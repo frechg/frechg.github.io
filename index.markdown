@@ -6,26 +6,30 @@ permalink: /
 
 <section class="profile">
   <section class="profile__section">
+    <h1 class="profile__name">Galen Frechette</h1>
     <p class="oneliner">Techno-optimist. Belief in the infinite frontier.</p>
   </section>
   <section class="profile__section">
     <p>
-      <strong>Currently</strong> exploring startup ideas and looking for
-      a CTO co-founder. Read about the ideas I’m developing below, and let me know what you think.
+      <strong>Currently building.</strong> Prototyping agent products,
+      experimenting with agent-run small businesses, and taking on select
+      0-to-1 product work across design and engineering.
     </p>
   </section>
   <section class="profile__section">
     <p>
-      <strong>Recently</strong> (2021), enabled by an all-in bet on
-      Tesla in 2018, I took 3 years to invest in developing my knowledge and
-      understanding of the world. While living in SEA I studied technology,
-      global challenges, history, economics, math, and science. This included building and launching
-      <a href="https://www.elogram.app" target="_blank">elogram.app</a> in 2023,
-      which leveled up my full-stack engineering skills.
+      <strong>Recently founding team at A-LIST.</strong> Product, design, and
+      full stack engineering. Built a personal-health app from zero: a
+      proactive health coach agent (daily check-ins, medical intake, live
+      voice training, in-chat commerce), daily protocols as micro apps, web and iOS telehealth stores,
+      and health records, with social woven throughout. Native iOS, Python,
+      React. Spun out Chariots, agent fleet infrastructure
+      (<a href="https://chariots.io" target="_blank">chariots.io</a>).
     </p>
-    <a href="/about">Learn more about me</a>
   </section>
 </section>
+{% comment %} Startup Ideas list hidden for now; may return as blog/project links. {% endcomment %}
+{% comment %}
 <section class="startup-ideas">
   <h3>Startup Ideas</h3>
   <ul>
@@ -39,3 +43,4 @@ permalink: /
     {% endfor %}
   </ul>
 </section>
+{% endcomment %}
