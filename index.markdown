@@ -27,6 +27,14 @@ permalink: /
       React. Spun out chariots.io, agent fleet infrastructure.
     </p>
   </section>
+  <section class="profile__section">
+    <p>
+      <strong>Previously</strong> founder
+      <a href="https://www.elogram.app" target="_blank">elogram.app</a>,
+      Dropbox, Intercom (now Fin), Segment (acq. Twilio), founder thoughtbot
+      SF.
+    </p>
+  </section>
 </section>
 {% comment %} Startup Ideas list hidden for now; may return as blog/project links. {% endcomment %}
 {% comment %}
