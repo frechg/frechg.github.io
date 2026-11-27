@@ -1,9 +1,16 @@
 ---
 ---
 
+// Fonts
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
 // Main styles
 body {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-sans);
+  line-height: 1.65;
   background-color: #000000;
   color: #ffffff;
   color-scheme: dark;
@@ -67,8 +74,10 @@ hr {
 }
 
 .oneliner {
-  font-family: "Reenie Beanie", cursive;
-  font-size: 26px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  opacity: 0.75;
   margin: 40px 0px;
 }
 
@@ -239,7 +248,9 @@ hr {
 .profile {
   &__name {
     font-size: 32px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
     margin: 0px;
 
     + .oneliner {
