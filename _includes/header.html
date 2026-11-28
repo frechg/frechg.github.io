@@ -1,16 +1,24 @@
+{% comment %}
+  Avatar photo. Options:
+    palm trees: avatar.JPG          + avatar-zoom.jpg
+    cafe:       avatar-cafe.jpg     + avatar-cafe-zoom.jpg
+    cycling:    avatar-cycling.jpg  + avatar-cycling-zoom.jpg
+{% endcomment %}
+{% assign avatar_small = '/assets/images/avatar-cycling.jpg' %}
+{% assign avatar_zoom = '/assets/images/avatar-cycling-zoom.jpg' %}
 <section class="header">
   <div class="header__title">
     <div class="header__title-top">
       <div
         class="header__avatar"
         data-tilt
-        data-zoom-src="{{ '/assets/images/avatar-zoom.jpg' | relative_url }}"
+        data-zoom-src="{{ avatar_zoom | relative_url }}"
         role="button"
         tabindex="0"
         aria-label="View larger photo"
       >
         <img
-          src="{{ '/assets/images/avatar.JPG' | relative_url }}"
+          src="{{ avatar_small | relative_url }}"
           alt="Galen Frechette"
           class="header__avatar-img"
         />
@@ -187,7 +195,7 @@
       tear: 0.02, // how often rows glitch sideways (0..1)
       aberration: 0.7, // colour fringing, in grid pixels
       vignette: 0.2, // edge darkening
-      neon: [0.18, 0.8, 1.0], // neon light colour (matches link colour #2ecbff)
+      neon: [1.0, 0.35, 0.24], // neon light colour: warm orange from the sunglasses lenses
       neonStrength: 0.45, // how bright the neon side light is
       bleed: 0.4, // neon bloom spilling out of the brightest areas
       bleedThreshold: 0.62, // how bright an area must be to bloom (0..1)
@@ -248,7 +256,7 @@
       "  col = (col - 0.5) * 1.06 + 0.5;",
       "  col = col * 1.05 + 0.02;",
 
-      // Neon side light: a soft cyan glow from just off the left edge, as if
+      // Neon side light: a soft coloured glow from just off the left edge, as if
       // a sign were beside the camera. It drifts slowly (11s and 7.3s waves).
       "  float swing = sin(time / 11.0 * 6.28318);",
       "  vec2 lightPos = vec2(-0.25 + 0.12 * swing, 0.62 + 0.08 * sin(time / 7.3 * 6.28318 + 1.0));",
