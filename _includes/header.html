@@ -1,11 +1,16 @@
 {% comment %}
-  Avatar photo. Options:
-    palm trees: avatar.JPG          + avatar-zoom.jpg
-    cafe:       avatar-cafe.jpg     + avatar-cafe-zoom.jpg
-    cycling:    avatar-cycling.jpg  + avatar-cycling-zoom.jpg
+  Avatar photos. The avatar cycles between photo 1 and photo 2 like a CCTV
+  monitor switching feeds. Leave photo 2 empty ('') for a single photo.
+  Options:
+    palm trees: avatar.JPG            + avatar-zoom.jpg
+    cafe:       avatar-cafe.jpg       + avatar-cafe-zoom.jpg
+    cycling:    avatar-cycling.jpg    + avatar-cycling-zoom.jpg
+    cycling 2:  avatar-cycling-2.jpg  + avatar-cycling-2-zoom.jpg
 {% endcomment %}
 {% assign avatar_small = '/assets/images/avatar-cycling.jpg' %}
 {% assign avatar_zoom = '/assets/images/avatar-cycling-zoom.jpg' %}
+{% assign avatar_small_2 = '/assets/images/avatar-cycling-2.jpg' %}
+{% assign avatar_zoom_2 = '/assets/images/avatar-cycling-2-zoom.jpg' %}
 <section class="header">
   <div class="header__title">
     <div class="header__title-top">
@@ -13,6 +18,9 @@
         class="header__avatar"
         data-tilt
         data-zoom-src="{{ avatar_zoom | relative_url }}"
+        data-zoom-src-1="{{ avatar_zoom | relative_url }}"
+        {% if avatar_small_2 != '' %}data-photo-2="{{ avatar_small_2 | relative_url }}"
+        data-zoom-src-2="{{ avatar_zoom_2 | relative_url }}"{% endif %}
         role="button"
         tabindex="0"
         aria-label="View larger photo"
@@ -93,14 +101,16 @@
   (function () {
     var card = document.querySelector("[data-zoom-src]");
     if (!card) return;
-    var src = card.getAttribute("data-zoom-src");
     var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var DURATION = reduced ? 0 : 350;
     var open = null;
 
-    // Fetch the large image on hover so it's ready by the time of the click.
+    // Fetch the large image(s) on hover so they're ready by the click.
     card.addEventListener("pointerenter", function () {
-      new Image().src = src;
+      ["data-zoom-src-1", "data-zoom-src-2"].forEach(function (a) {
+        var u = card.getAttribute(a);
+        if (u) new Image().src = u;
+      });
     }, { once: true });
 
     // Transform that makes the full-size photo sit exactly over the avatar.
@@ -120,7 +130,8 @@
       backdrop.className = "avatar-zoom";
       var img = document.createElement("img");
       img.className = "avatar-zoom__img";
-      img.src = src;
+      // Whichever photo the avatar is showing right now (set by the shader).
+      img.src = card.getAttribute("data-zoom-src");
       img.alt = "Galen Frechette";
       img.style.width = img.style.height = size + "px";
       img.style.transform = fromCard(size);
@@ -199,6 +210,8 @@
       neonStrength: 0.45, // how bright the neon side light is
       bleed: 0.4, // neon bloom spilling out of the brightest areas
       bleedThreshold: 0.62, // how bright an area must be to bloom (0..1)
+      hold: 7.0, // seconds each photo stays on screen (two-photo mode)
+      switchTime: 0.5, // seconds the camera-switch glitch lasts
     };
     // -------------------------------------------------------------------
 
@@ -210,6 +223,9 @@
       "precision mediump float;",
       "varying vec2 uv;",
       "uniform sampler2D tex;",
+      "uniform sampler2D tex2;",
+      "uniform float mixT;", // 0 = photo 1, 1 = photo 2
+      "uniform float switchFx;", // 0..1 strength of the camera-switch glitch
       "uniform float time;",
       "uniform vec2 res;",
       "uniform float pixels, levels, tintAmount, scanlines, noise, tear, aberration, vignette;",
@@ -218,9 +234,12 @@
       "uniform float neonStrength;",
       "uniform float bleed, bleedThreshold;",
 
+      // The current image: a blend of the two photos during a switch.
+      "vec3 img(vec2 p){ return mix(texture2D(tex, p).rgb, texture2D(tex2, p).rgb, mixT); }",
+
       // Brightness of the photo above the bloom threshold at a point.
       "float hi(vec2 p){",
-      "  float b = dot(texture2D(tex, p).rgb, vec3(0.299, 0.587, 0.114));",
+      "  float b = dot(img(p), vec3(0.299, 0.587, 0.114));",
       "  return max(b - bleedThreshold, 0.0) / (1.0 - bleedThreshold);",
       "}",
 
@@ -234,8 +253,11 @@
       // Glitch: now and then a band of rows jolts sideways.
       "  float frame = floor(time * 8.0);",
       "  float band = floor(st.y * 18.0);",
-      "  float hit = step(1.0 - tear, hash(vec2(band, frame)));",
+      // During a camera switch, tearing gets much more frequent and the
+      // picture jumps vertically, like a monitor flicking between feeds.
+      "  float hit = step(1.0 - (tear + switchFx * 0.6), hash(vec2(band, frame)));",
       "  st.x += hit * (hash(vec2(band + 7.0, frame)) - 0.5) * 0.18;",
+      "  st.y = fract(st.y + switchFx * (hash(vec2(frame, 3.0)) - 0.5) * 0.25);",
       // Slow vertical roll, like a camera feed losing sync.
       "  float roll = fract(time * 0.07);",
       "  float rollBand = smoothstep(0.0, 0.04, abs(st.y - roll)) ;",
@@ -246,9 +268,10 @@
       "  vec2 puv = (cell + 0.5) / pixels;",
       "  float ca = aberration / pixels;",
       "  vec3 col;",
-      "  col.r = texture2D(tex, puv + vec2(ca, 0.0)).r;",
-      "  col.g = texture2D(tex, puv).g;",
-      "  col.b = texture2D(tex, puv - vec2(ca, 0.0)).b;",
+      "  ca *= 1.0 + switchFx * 4.0;",
+      "  col.r = img(puv + vec2(ca, 0.0)).r;",
+      "  col.g = img(puv).g;",
+      "  col.b = img(puv - vec2(ca, 0.0)).b;",
 
       // CCTV grade: lift contrast, desaturate toward a phosphor tint.
       "  float l = dot(col, vec3(0.299, 0.587, 0.114));",
@@ -278,7 +301,8 @@
       "  col += mix(vec3(1.0), neon, 0.75) * bleed * h;",
 
       // Static noise, refreshed every frame.
-      "  col += (hash(cell + floor(time * 24.0)) - 0.5) * noise;",
+      "  col += (hash(cell + floor(time * 24.0)) - 0.5) * (noise + switchFx * 0.4);",
+      "  col += switchFx * 0.06;",
 
       // Posterise with Bayer dithering on the pixel grid.
       "  float d = bayer4(cell) - 0.5;",
@@ -340,11 +364,12 @@
     [
       "tex", "time", "res", "pixels", "levels", "tintAmount", "scanlines",
       "noise", "tear", "aberration", "vignette", "tint", "neon", "neonStrength",
-      "bleed", "bleedThreshold",
+      "bleed", "bleedThreshold", "tex2", "mixT", "switchFx",
     ].forEach(function (n) {
       u[n] = gl.getUniformLocation(prog, n);
     });
     gl.uniform1i(u.tex, 0);
+    gl.uniform1i(u.tex2, 1);
     gl.uniform1f(u.pixels, SETTINGS.pixels);
     gl.uniform1f(u.levels, SETTINGS.levels);
     gl.uniform1f(u.tintAmount, SETTINGS.tintAmount);
@@ -371,6 +396,11 @@
       }
     }
 
+    var card = canvas.parentElement;
+    var photo2 = card.getAttribute("data-photo-2");
+    var twoPhotos = !!photo2;
+    var shown = 1;
+
     var running = false;
     var visible = true;
     var onScreen = true;
@@ -382,7 +412,29 @@
         return;
       }
       resize();
-      gl.uniform1f(u.time, (now - start) / 1000);
+      var t = (now - start) / 1000;
+      gl.uniform1f(u.time, t);
+      if (twoPhotos) {
+        var cycle = 2 * (SETTINGS.hold + SETTINGS.switchTime);
+        var phase = t % cycle;
+        var half = SETTINGS.hold + SETTINGS.switchTime;
+        var inSecond = phase >= half;
+        var p = (phase % half) - SETTINGS.hold; // >0 while switching
+        var k = p > 0 ? p / SETTINGS.switchTime : 0; // 0..1 through the switch
+        // Cut mostly happens in the middle of the glitch.
+        var cut = k <= 0 ? 0 : Math.min(1, Math.max(0, (k - 0.35) / 0.3));
+        var m = inSecond ? 1 - cut : cut;
+        gl.uniform1f(u.mixT, m);
+        gl.uniform1f(u.switchFx, k > 0 ? Math.sin(Math.PI * k) : 0);
+        var showing = m >= 0.5 ? 2 : 1;
+        if (showing !== shown) {
+          shown = showing;
+          card.setAttribute(
+            "data-zoom-src",
+            card.getAttribute("data-zoom-src-" + showing)
+          );
+        }
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       requestAnimationFrame(frame);
     }
@@ -394,15 +446,33 @@
       }
     }
 
-    function begin() {
+    function upload(unit, source) {
       var tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+
+    function begin() {
+      upload(0, img);
+      upload(1, img); // stand-in until photo 2 loads (or for single-photo mode)
+      gl.uniform1f(u.mixT, 0);
+      gl.uniform1f(u.switchFx, 0);
+      if (twoPhotos) {
+        twoPhotos = false; // start cycling only once photo 2 is ready
+        var second = new Image();
+        second.onload = function () {
+          upload(1, second);
+          start = performance.now(); // first switch comes a full hold later
+          twoPhotos = true;
+        };
+        second.src = photo2;
+      }
       run();
     }
 
