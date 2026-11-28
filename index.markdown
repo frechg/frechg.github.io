@@ -7,7 +7,7 @@ permalink: /
 <section class="profile">
   <section class="profile__section">
     <h1 class="profile__name">Galen Frechette</h1>
-    <p class="oneliner">Techno-optimism. Infinite frontier.</p>
+    <p class="oneliner">Techno-optimist. Infinite frontier.</p>
   </section>
   <section class="profile__section">
     <p>
