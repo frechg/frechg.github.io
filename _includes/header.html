@@ -14,6 +14,7 @@
           alt="Galen Frechette"
           class="header__avatar-img"
         />
+        <canvas class="header__avatar-gl" aria-hidden="true"></canvas>
       </div>
     </div>
     <!-- <h1 class="header__name">Frechette</h1> -->
@@ -22,6 +23,7 @@
 <script>
   // 3D tilt on hover. Each frame the card eases a fraction of the way toward
   // the pointer-driven target, so motion stays smooth however the mouse moves.
+  // At rest the card is still.
   (function () {
     var card = document.querySelector("[data-tilt]");
     if (!card) return;
@@ -154,5 +156,261 @@
         zoomIn();
       }
     });
+  })();
+</script>
+<script>
+  // CCTV / video-game look for the avatar, drawn with a WebGL fragment shader.
+  // The plain <img> underneath stays visible if WebGL is missing, if the user
+  // prefers reduced motion, or until the first frame is drawn.
+  (function () {
+    var canvas = document.querySelector(".header__avatar-gl");
+    var img = document.querySelector(".header__avatar-img");
+    if (!canvas || !img) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      canvas.remove();
+      return;
+    }
+    var gl = canvas.getContext("webgl", { premultipliedAlpha: false });
+    if (!gl) {
+      canvas.remove();
+      return;
+    }
+
+    // ---- Tuning knobs -------------------------------------------------
+    var SETTINGS = {
+      pixels: 110.0, // pixel grid across the image (lower = chunkier)
+      levels: 16.0, // colour steps per channel (lower = more posterised)
+      tint: [0.72, 1.0, 0.82], // CCTV green-grey phosphor tint
+      tintAmount: 0.25, // 0 = full colour, 1 = fully tinted mono
+      scanlines: 0.08, // scanline darkness
+      noise: 0.05, // per-frame static
+      tear: 0.02, // how often rows glitch sideways (0..1)
+      aberration: 0.7, // colour fringing, in grid pixels
+      vignette: 0.2, // edge darkening
+      neon: [0.18, 0.8, 1.0], // neon light colour (matches link colour #2ecbff)
+      neonStrength: 0.45, // how bright the neon side light is
+      bleed: 0.4, // neon bloom spilling out of the brightest areas
+      bleedThreshold: 0.62, // how bright an area must be to bloom (0..1)
+    };
+    // -------------------------------------------------------------------
+
+    var vert =
+      "attribute vec2 p; varying vec2 uv;" +
+      "void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }";
+
+    var frag = [
+      "precision mediump float;",
+      "varying vec2 uv;",
+      "uniform sampler2D tex;",
+      "uniform float time;",
+      "uniform vec2 res;",
+      "uniform float pixels, levels, tintAmount, scanlines, noise, tear, aberration, vignette;",
+      "uniform vec3 tint;",
+      "uniform vec3 neon;",
+      "uniform float neonStrength;",
+      "uniform float bleed, bleedThreshold;",
+
+      // Brightness of the photo above the bloom threshold at a point.
+      "float hi(vec2 p){",
+      "  float b = dot(texture2D(tex, p).rgb, vec3(0.299, 0.587, 0.114));",
+      "  return max(b - bleedThreshold, 0.0) / (1.0 - bleedThreshold);",
+      "}",
+
+      "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }",
+      // Ordered (Bayer) dither, the classic video-game shading pattern.
+      "float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }",
+      "float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }",
+
+      "void main(){",
+      "  vec2 st = uv;",
+      // Glitch: now and then a band of rows jolts sideways.
+      "  float frame = floor(time * 8.0);",
+      "  float band = floor(st.y * 18.0);",
+      "  float hit = step(1.0 - tear, hash(vec2(band, frame)));",
+      "  st.x += hit * (hash(vec2(band + 7.0, frame)) - 0.5) * 0.18;",
+      // Slow vertical roll, like a camera feed losing sync.
+      "  float roll = fract(time * 0.07);",
+      "  float rollBand = smoothstep(0.0, 0.04, abs(st.y - roll)) ;",
+      "  st.x += (1.0 - rollBand) * 0.008 * sin(time * 40.0);",
+
+      // Pixelate onto a coarse grid.
+      "  vec2 cell = floor(st * pixels);",
+      "  vec2 puv = (cell + 0.5) / pixels;",
+      "  float ca = aberration / pixels;",
+      "  vec3 col;",
+      "  col.r = texture2D(tex, puv + vec2(ca, 0.0)).r;",
+      "  col.g = texture2D(tex, puv).g;",
+      "  col.b = texture2D(tex, puv - vec2(ca, 0.0)).b;",
+
+      // CCTV grade: lift contrast, desaturate toward a phosphor tint.
+      "  float l = dot(col, vec3(0.299, 0.587, 0.114));",
+      "  col = mix(col, vec3(l) * tint, tintAmount);",
+      "  col = (col - 0.5) * 1.06 + 0.5;",
+      "  col = col * 1.05 + 0.02;",
+
+      // Neon side light: a soft cyan glow from just off the left edge, as if
+      // a sign were beside the camera. It drifts slowly (11s and 7.3s waves).
+      "  float swing = sin(time / 11.0 * 6.28318);",
+      "  vec2 lightPos = vec2(-0.25 + 0.12 * swing, 0.62 + 0.08 * sin(time / 7.3 * 6.28318 + 1.0));",
+      "  vec2 dl = (puv - lightPos) * vec2(1.0, 1.4);",
+      "  float glow = exp(-dot(dl, dl) * 3.2);",
+      "  float lit = dot(col, vec3(0.299, 0.587, 0.114));",
+      // Lights brighter areas more, like real light hitting a surface.
+      "  col += neon * neonStrength * glow * (0.35 + 0.65 * lit);",
+
+      // Colour bleed: bright areas (sky, highlights) glow outward in the neon
+      // colour, like an overexposed camera picking up a neon light. A cheap
+      // blur of the highlights from 12 samples in two rings.
+      "  float r1 = 2.5 / pixels;",
+      "  float r2 = 6.0 / pixels;",
+      "  float h = hi(puv) * 0.2;",
+      "  h += (hi(puv + vec2(r1, 0.0)) + hi(puv - vec2(r1, 0.0)) + hi(puv + vec2(0.0, r1)) + hi(puv - vec2(0.0, r1))) * 0.1;",
+      "  h += (hi(puv + vec2(r1, r1)) + hi(puv - vec2(r1, r1)) + hi(puv + vec2(r1, -r1)) + hi(puv - vec2(r1, -r1))) * 0.06;",
+      "  h += (hi(puv + vec2(r2, 0.0)) + hi(puv - vec2(r2, 0.0)) + hi(puv + vec2(0.0, r2)) + hi(puv - vec2(0.0, r2))) * 0.04;",
+      "  col += mix(vec3(1.0), neon, 0.75) * bleed * h;",
+
+      // Static noise, refreshed every frame.
+      "  col += (hash(cell + floor(time * 24.0)) - 0.5) * noise;",
+
+      // Posterise with Bayer dithering on the pixel grid.
+      "  float d = bayer4(cell) - 0.5;",
+      "  col = floor(clamp(col, 0.0, 1.0) * (levels - 1.0) + 0.5 + d) / (levels - 1.0);",
+
+      // Scanlines in screen pixels, plus the bright roll band.
+      "  float line = 0.5 + 0.5 * sin(uv.y * res.y * 3.14159 / 1.5);",
+      "  col *= 1.0 - scanlines * line;",
+      "  col += (1.0 - rollBand) * 0.05;",
+
+      // Vignette.
+      "  vec2 c = uv - 0.5;",
+      "  col *= 1.0 - vignette * dot(c, c) * 2.0;",
+
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}",
+    ].join("\n");
+
+    function shader(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.warn("avatar shader:", gl.getShaderInfoLog(s));
+        return null;
+      }
+      return s;
+    }
+
+    var vs = shader(gl.VERTEX_SHADER, vert);
+    var fs = shader(gl.FRAGMENT_SHADER, frag);
+    if (!vs || !fs) {
+      canvas.remove();
+      return;
+    }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      canvas.remove();
+      return;
+    }
+    gl.useProgram(prog);
+
+    // Full-screen quad.
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+    var loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    var u = {};
+    [
+      "tex", "time", "res", "pixels", "levels", "tintAmount", "scanlines",
+      "noise", "tear", "aberration", "vignette", "tint", "neon", "neonStrength",
+      "bleed", "bleedThreshold",
+    ].forEach(function (n) {
+      u[n] = gl.getUniformLocation(prog, n);
+    });
+    gl.uniform1i(u.tex, 0);
+    gl.uniform1f(u.pixels, SETTINGS.pixels);
+    gl.uniform1f(u.levels, SETTINGS.levels);
+    gl.uniform1f(u.tintAmount, SETTINGS.tintAmount);
+    gl.uniform1f(u.scanlines, SETTINGS.scanlines);
+    gl.uniform1f(u.noise, SETTINGS.noise);
+    gl.uniform1f(u.tear, SETTINGS.tear);
+    gl.uniform1f(u.aberration, SETTINGS.aberration);
+    gl.uniform1f(u.vignette, SETTINGS.vignette);
+    gl.uniform3fv(u.tint, SETTINGS.tint);
+    gl.uniform3fv(u.neon, SETTINGS.neon);
+    gl.uniform1f(u.neonStrength, SETTINGS.neonStrength);
+    gl.uniform1f(u.bleed, SETTINGS.bleed);
+    gl.uniform1f(u.bleedThreshold, SETTINGS.bleedThreshold);
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 3);
+      var w = Math.round(canvas.clientWidth * dpr);
+      var h = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+        gl.uniform2f(u.res, w, h);
+      }
+    }
+
+    var running = false;
+    var visible = true;
+    var onScreen = true;
+    var start = performance.now();
+
+    function frame(now) {
+      if (!(visible && onScreen)) {
+        running = false;
+        return;
+      }
+      resize();
+      gl.uniform1f(u.time, (now - start) / 1000);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      requestAnimationFrame(frame);
+    }
+
+    function run() {
+      if (!running && visible && onScreen) {
+        running = true;
+        requestAnimationFrame(frame);
+      }
+    }
+
+    function begin() {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      run();
+    }
+
+    // Pause when the tab is hidden or the avatar is scrolled away.
+    document.addEventListener("visibilitychange", function () {
+      visible = document.visibilityState === "visible";
+      run();
+    });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        onScreen = entries[0].isIntersecting;
+        run();
+      }).observe(canvas);
+    }
+
+    if (img.complete && img.naturalWidth) begin();
+    else img.addEventListener("load", begin, { once: true });
   })();
 </script>

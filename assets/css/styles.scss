@@ -4,7 +4,7 @@
 // Fonts
 :root {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-hand: "Reenie Beanie", cursive;
 }
 
 // Main styles
@@ -45,7 +45,7 @@ strong a {
 }
 
 a {
-  color: #00e5ff;
+  color: #2ecbff;
   text-decoration: none;
 
   &:hover {
@@ -74,10 +74,9 @@ hr {
 }
 
 .oneliner {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 0.01em;
-  opacity: 0.75;
+  font-family: var(--font-hand);
+  font-size: 26px;
+  line-height: 1.2;
   margin: 40px 0px;
 }
 
@@ -112,7 +111,7 @@ hr {
     cursor: zoom-in;
 
     &:focus-visible {
-      outline: 2px solid #00e5ff;
+      outline: 2px solid #2ecbff;
       outline-offset: 4px;
     }
 
@@ -124,108 +123,17 @@ hr {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      // Colour drift: tint, saturation, brightness and contrast wander,
-      // one pass every 40s then back again.
-      animation: avatar-drift 40s ease-in-out infinite alternate;
     }
 
-    // Film grain + broken scanlines layered over the photo.
-    &::before,
-    &::after {
-      content: "";
+    // CCTV shader canvas (script in _includes/header.html). It sits over the
+    // plain photo, which stays visible if WebGL is unavailable.
+    &-gl {
       position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
       pointer-events: none;
-    }
-
-    // Grain: an oversized noise tile that jumps around ~23x a second, so the
-    // grain "boils" like film.
-    &::before {
-      inset: -50%;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      opacity: 0.3;
-      mix-blend-mode: overlay;
-      animation: avatar-grain 0.35s steps(8) infinite;
-    }
-
-    // Scanlines, deliberately uneven: a bright band rolling down, two line
-    // patterns with different spacing that drift at different speeds, plus
-    // occasional sideways tears and flickers.
-    &::after {
-      inset: 0px -4px;
-      background-image:
-        linear-gradient(
-          to bottom,
-          rgba(255, 255, 255, 0) 0%,
-          rgba(255, 255, 255, 0.07) 40%,
-          rgba(255, 255, 255, 0.14) 50%,
-          rgba(255, 255, 255, 0.07) 60%,
-          rgba(255, 255, 255, 0) 100%
-        ),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0, 0, 0, 0.42) 0px,
-          rgba(0, 0, 0, 0.42) 1px,
-          rgba(0, 0, 0, 0) 1px,
-          rgba(0, 0, 0, 0) 3px,
-          rgba(0, 0, 0, 0.18) 3px,
-          rgba(0, 0, 0, 0.18) 4px,
-          rgba(0, 0, 0, 0) 4px,
-          rgba(0, 0, 0, 0) 8px,
-          rgba(0, 0, 0, 0.32) 8px,
-          rgba(0, 0, 0, 0.32) 10px,
-          rgba(0, 0, 0, 0) 10px,
-          rgba(0, 0, 0, 0) 11px
-        ),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0, 0, 0, 0) 0px,
-          rgba(0, 0, 0, 0) 6px,
-          rgba(0, 0, 0, 0.27) 6px,
-          rgba(0, 0, 0, 0.27) 7px,
-          rgba(0, 0, 0, 0) 7px,
-          rgba(0, 0, 0, 0) 13px,
-          rgba(0, 0, 0, 0.15) 13px,
-          rgba(0, 0, 0, 0.15) 15px,
-          rgba(0, 0, 0, 0) 15px,
-          rgba(0, 0, 0, 0) 17px
-        );
-      background-size: 100% 40px, 100% 11px, 100% 17px;
-      background-repeat: no-repeat, repeat, repeat;
-      // Blend with the photo instead of sitting on top of it.
-      mix-blend-mode: overlay;
-      // Patchy strength: a tall uneven mask slides slowly up and down, so
-      // the lines fade in and out in different parts of the photo.
-      -webkit-mask-image: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.42) 0%,
-        rgba(0, 0, 0, 1) 18%,
-        rgba(0, 0, 0, 0.32) 40%,
-        rgba(0, 0, 0, 0.8) 58%,
-        rgba(0, 0, 0, 0.28) 78%,
-        rgba(0, 0, 0, 0.9) 100%
-      );
-      mask-image: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.42) 0%,
-        rgba(0, 0, 0, 1) 18%,
-        rgba(0, 0, 0, 0.32) 40%,
-        rgba(0, 0, 0, 0.8) 58%,
-        rgba(0, 0, 0, 0.28) 78%,
-        rgba(0, 0, 0, 0.9) 100%
-      );
-      -webkit-mask-size: 100% 300%;
-      mask-size: 100% 300%;
-      animation: avatar-scan 5s linear infinite,
-        avatar-glitch 3.7s steps(1) infinite,
-        avatar-scan-fade 13s ease-in-out infinite alternate;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      &-img,
-      &::before,
-      &::after {
-        animation: none;
-      }
     }
   }
 
@@ -254,7 +162,7 @@ hr {
     margin: 0px;
 
     + .oneliner {
-      margin-top: 8px;
+      margin-top: 2px;
     }
   }
 }
@@ -315,82 +223,5 @@ hr {
     &__img {
       transition: none;
     }
-  }
-}
-
-// Avatar ambient effects (used by .header__avatar above).
-@keyframes avatar-drift {
-  0% {
-    filter: hue-rotate(0deg) saturate(1) brightness(1) contrast(1) sepia(0);
-  }
-  20% {
-    filter: hue-rotate(-18deg) saturate(1.22) brightness(1.05) contrast(1.03)
-      sepia(0.06);
-  }
-  45% {
-    filter: hue-rotate(12deg) saturate(0.84) brightness(0.95) contrast(1.06)
-      sepia(0);
-  }
-  70% {
-    filter: hue-rotate(24deg) saturate(1.16) brightness(1.03) contrast(0.98)
-      sepia(0.03);
-  }
-  100% {
-    filter: hue-rotate(-9deg) saturate(0.92) brightness(0.97) contrast(1.04)
-      sepia(0.18);
-  }
-}
-
-@keyframes avatar-grain {
-  0% { transform: translate(0, 0); }
-  12% { transform: translate(-8%, 6%); }
-  25% { transform: translate(5%, -9%); }
-  37% { transform: translate(-3%, 11%); }
-  50% { transform: translate(10%, 3%); }
-  62% { transform: translate(-11%, -4%); }
-  75% { transform: translate(4%, 8%); }
-  87% { transform: translate(-6%, -10%); }
-  100% { transform: translate(0, 0); }
-}
-
-// Band rolls from above to below the card; the two line layers move by a
-// whole number of their own periods (11px, 17px) so the loop is seamless.
-@keyframes avatar-scan {
-  from {
-    background-position: 0 -40px, 0 0, 0 0;
-  }
-  to {
-    background-position: 0 130px, 0 33px, 0 -51px;
-  }
-}
-
-// Irregular tears and flickers: mostly still, with short jolts.
-@keyframes avatar-glitch {
-  0% { transform: translateX(0); opacity: 1; }
-  7% { transform: translateX(-2px); opacity: 0.7; }
-  9% { transform: translateX(1px); opacity: 1; }
-  11% { transform: translateX(0); }
-  38% { transform: translateX(0); opacity: 0.85; }
-  40% { transform: translateX(3px); opacity: 1; }
-  41% { transform: translateX(-1px); }
-  43% { transform: translateX(0); }
-  64% { opacity: 1; }
-  65% { opacity: 0.55; }
-  67% { opacity: 1; transform: translateX(0); }
-  83% { transform: translateX(-3px); }
-  84% { transform: translateX(2px); opacity: 0.8; }
-  86% { transform: translateX(0); opacity: 1; }
-  100% { transform: translateX(0); opacity: 1; }
-}
-
-// Slides the scanline mask so the lines' strength shifts around the photo.
-@keyframes avatar-scan-fade {
-  from {
-    -webkit-mask-position: 0 0%;
-    mask-position: 0 0%;
-  }
-  to {
-    -webkit-mask-position: 0 100%;
-    mask-position: 0 100%;
   }
 }
