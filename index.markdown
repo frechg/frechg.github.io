@@ -11,9 +11,8 @@ permalink: /
   </section>
   <section class="profile__section">
     <p>
-      <strong>Currently building.</strong> Prototyping agent products,
-      experimenting with agent-run small businesses, and taking on select
-      0-to-1 product work across design and engineering.
+      <strong>Currently building.</strong> Prototyping agent products and
+      taking on select 0-to-1 product work across design and engineering.
     </p>
   </section>
   <section class="profile__section">
@@ -24,15 +23,14 @@ permalink: /
       proactive health coach agent (daily check-ins, medical intake, live
       voice training, in-chat commerce), daily protocols as micro apps, web and iOS telehealth stores,
       and health records, with social woven throughout. Native iOS, Python,
-      React. Spun out chariots.io, agent fleet infrastructure.
+      React.
     </p>
   </section>
   <section class="profile__section">
     <p>
       <strong>Previously</strong> founder
       <a href="https://www.elogram.app" target="_blank">elogram.app</a>,
-      Dropbox, Intercom (now Fin), Segment (acq. Twilio), founder thoughtbot
-      SF.
+      Dropbox, Intercom (now Fin), Segment.
     </p>
   </section>
 </section>
